@@ -29,7 +29,15 @@ const PORT = process.env.PORT || 5000;
 const prisma = new PrismaClient();
 
 // Middleware
-app.use(cors());
+// Configure CORS for production and development
+const allowedOrigins = process.env.FRONTEND_URL
+    ? [process.env.FRONTEND_URL, 'http://localhost:5173']
+    : ['http://localhost:5173'];
+
+app.use(cors({
+    origin: allowedOrigins,
+    credentials: true
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

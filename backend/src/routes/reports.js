@@ -52,14 +52,22 @@ router.get('/daily/:date/export', authenticate, requirePermission('reports'), as
         const { format = 'csv' } = req.query;
 
         let filepath;
+        let filename;
+        let contentType;
 
         if (format === 'pdf') {
             filepath = await exportReportToPDF(date);
-            res.download(filepath);
+            filename = `report-${date}.pdf`;
+            contentType = 'application/pdf';
         } else {
             filepath = await exportReportToCSV(date);
-            res.download(filepath);
+            filename = `report-${date}.csv`;
+            contentType = 'text/csv';
         }
+
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.download(filepath, filename);
     } catch (error) {
         console.error('Export report error:', error);
         res.status(500).json({ error: error.message || 'Failed to export report' });

@@ -48,15 +48,52 @@ export default function Reports() {
     const handleExport = async (date, format) => {
         try {
             const response = await reports.export(date, format);
-            const url = window.URL.createObjectURL(new Blob([response.data]));
+
+            // Determine extension and MIME type
+            const extension = format === 'pdf' ? 'pdf' : 'csv';
+            const mimeType = format === 'pdf' ? 'application/pdf' : 'text/csv';
+
+            // Default filename with proper extension
+            let filename = `report-${date}.${extension}`;
+
+            // Try to extract filename from Content-Disposition header
+            const contentDisposition = response.headers['content-disposition'];
+            if (contentDisposition) {
+                const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+                const matches = filenameRegex.exec(contentDisposition);
+                if (matches != null && matches[1]) {
+                    filename = matches[1].replace(/['"]/g, '');
+                }
+            }
+
+            // Ensure filename always has the correct extension
+            if (!filename.endsWith(`.${extension}`)) {
+                // Remove any existing extension and add the correct one
+                filename = filename.replace(/\.[^/.]+$/, '') + `.${extension}`;
+            }
+
+            // Create blob with proper MIME type
+            const blob = new Blob([response.data], { type: mimeType });
+
+            // Create temporary download link
+            const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.setAttribute('download', `report_${date}.${format}`);
+            link.download = filename;
+
+            // Trigger download
             document.body.appendChild(link);
             link.click();
-            link.remove();
+
+            // Clean up
+            setTimeout(() => {
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(url);
+            }, 100);
+
         } catch (error) {
-            alert('Failed to export report');
+            console.error('Export error:', error);
+            alert(`Failed to export ${format.toUpperCase()} report`);
         }
     };
 
@@ -139,15 +176,15 @@ export default function Reports() {
                             ) : (
                                 reportsList.map((report) => (
                                     <tr key={report.id}>
-                                        <td><strong>{report.date}</strong></td>
-                                        <td className="text-success">{report.totalIn || 0}</td>
-                                        <td className="text-danger">{report.totalOut || 0}</td>
+                                        <td><strong>{report.reportDate || report.date}</strong></td>
+                                        <td className="text-success">{report.totalInQty || 0}</td>
+                                        <td className="text-danger">{report.totalOutQty || 0}</td>
                                         <td className="text-success">₹{(report.totalInValue || 0).toFixed(2)}</td>
                                         <td className="text-danger">₹{(report.totalOutValue || 0).toFixed(2)}</td>
                                         <td>
                                             <div className="flex gap-1">
                                                 <button
-                                                    onClick={() => handleExport(report.date, 'csv')}
+                                                    onClick={() => handleExport(report.reportDate || report.date, 'csv')}
                                                     className="btn btn-secondary btn-sm"
                                                     title="Export CSV"
                                                 >
@@ -155,7 +192,7 @@ export default function Reports() {
                                                     CSV
                                                 </button>
                                                 <button
-                                                    onClick={() => handleExport(report.date, 'pdf')}
+                                                    onClick={() => handleExport(report.reportDate || report.date, 'pdf')}
                                                     className="btn btn-secondary btn-sm"
                                                     title="Export PDF"
                                                 >

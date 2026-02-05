@@ -11,5 +11,18 @@ export default defineConfig({
                 changeOrigin: true
             }
         }
+    },
+    // Production build configuration
+    build: {
+        outDir: 'dist',
+        sourcemap: false,
+        rollupOptions: {
+            output: {
+                manualChunks: {
+                    'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+                    'charts': ['recharts']
+                }
+            }
+        }
     }
 });
