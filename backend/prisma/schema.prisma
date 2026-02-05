@@ -1,0 +1,147 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  email         String   @unique
+  passwordHash  String
+  role          String   // OWNER, ADMIN, STAFF, VIEW_ONLY
+  status        String   @default("PENDING") // PENDING, ACTIVE, DISABLED
+  permissions   String?  // JSON string for module-level permissions
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  stockMovements StockMovement[]
+  auditLogs      AuditLog[]
+}
+
+model Item {
+  id            Int      @id @default(autoincrement())
+  itemCode      String   @unique
+  name          String
+  category      String
+  unit          String
+  purchasePrice Float
+  sellingPrice  Float
+  vendorId      Int?
+  reorderLevel  Int      @default(10)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  vendor         Vendor?         @relation(fields: [vendorId], references: [id])
+  stockMovements StockMovement[]
+  stockLevels    StockLevel[]
+}
+
+model Vendor {
+  id         Int      @id @default(autoincrement())
+  name       String
+  phone      String?
+  email      String?
+  address    String?
+  gstNumber  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  items Item[]
+}
+
+model Warehouse {
+  id            Int      @id @default(autoincrement())
+  name          String   @unique
+  location      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  stockMovements StockMovement[]
+  stockLevels    StockLevel[]
+}
+
+model StockMovement {
+  id                Int       @id @default(autoincrement())
+  type              String    // IN or OUT
+  itemId            Int
+  quantity          Int
+  datetime          DateTime  @default(now())
+  referenceNo       String?
+  warehouseId       Int
+  notes             String?
+  userId            Int
+  paymentStatus     String?   // PAID or UNPAID (only for type=IN)
+  outstandingAmount Float?    // Outstanding amount (only if paymentStatus=UNPAID)
+  paymentDueDate    DateTime? // Due date for payment (only if paymentStatus=UNPAID)
+  createdAt         DateTime  @default(now())
+  
+  item        Item         @relation(fields: [itemId], references: [id])
+  warehouse   Warehouse    @relation(fields: [warehouseId], references: [id])
+  user        User         @relation(fields: [userId], references: [id])
+  attachments Attachment[]
+}
+
+model Attachment {
+  id              Int      @id @default(autoincrement())
+  stockMovementId Int
+  filename        String
+  filepath        String
+  mimetype        String
+  size            Int
+  uploadedAt      DateTime @default(now())
+  
+  stockMovement StockMovement @relation(fields: [stockMovementId], references: [id], onDelete: Cascade)
+}
+
+model StockLevel {
+  id           Int      @id @default(autoincrement())
+  itemId       Int
+  warehouseId  Int
+  currentStock Int      @default(0)
+  lastUpdated  DateTime @updatedAt
+  
+  item      Item      @relation(fields: [itemId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  
+  @@unique([itemId, warehouseId])
+}
+
+model DailyReport {
+  id               Int      @id @default(autoincrement())
+  reportDate       String   @unique // YYYY-MM-DD
+  totalInQty       Int
+  totalInValue     Float
+  totalOutQty      Int
+  totalOutValue    Float
+  closingStockJson String   // JSON string of closing stock per item
+  createdAt        DateTime @default(now())
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  action      String
+  entityType  String
+  entityId    Int?
+  beforeState String?  // JSON string
+  afterState  String?  // JSON string
+  ipAddress   String?
+  timestamp   DateTime @default(now())
+  
+  user User? @relation(fields: [userId], references: [id])
+}
+
+model Backup {
+  id         Int      @id @default(autoincrement())
+  filename   String
+  filepath   String
+  size       Int
+  backupType String   // MANUAL or AUTO
+  createdAt  DateTime @default(now())
+}
